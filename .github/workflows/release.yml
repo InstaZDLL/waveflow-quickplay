@@ -466,7 +466,7 @@ jobs:
           rm -rf workflow-ref
       # On an existing release the files replace their namesakes, the
       # others are kept, and the body is rewritten from the notes at the tag.
-      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           name: WaveFlow QuickPlay ${{ env.RELEASE_TAG }}
