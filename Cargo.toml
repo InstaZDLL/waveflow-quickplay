@@ -64,7 +64,7 @@ crossbeam-channel = "0.5"
 # lofty is reached through `waveflow_core::scanner::extract::read_tagged_file`,
 # which returns a `lofty::file::TaggedFile`; the crate is named here only to
 # call methods on that value (same minor as core, so one build).
-lofty = "0.25"
+lofty = "0.26"
 # Cover bytes → RGBA for the egui texture. Same feature set as core.
 image = { version = "0.25", default-features = false, features = [
     "jpeg",
