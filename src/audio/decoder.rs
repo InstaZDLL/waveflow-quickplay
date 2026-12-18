@@ -506,7 +506,7 @@ fn play_track(
                 stop_playback(session.producer, shared, events);
                 events.emit(EngineEvent::Error {
                     generation: Some(generation),
-                    message,
+                    message: message.into(),
                 });
                 return Exit::Idle;
             }
