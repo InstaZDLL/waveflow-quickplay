@@ -40,3 +40,26 @@ jobs:
         if: runner.os == 'Linux'
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
+
+  # The macOS signing and notarization of a release (packaging/macos/
+  # bundle.sh, notarize.sh; docs/RELEASING.md) run for real only when a tag
+  # is pushed, with the certificate and against Apple's notary service.
+  # This is the check they get before that: ShellCheck, then a bench that
+  # runs them against fakes of every macOS tool.
+  macos-signing:
+    name: macOS signing scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # ShellCheck ships with the runner image; installed only if an image
+      # ever stops carrying it.
+      - run: |
+          if ! command -v shellcheck >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
+          fi
+          shellcheck --version
+          shellcheck packaging/macos/bundle.sh packaging/macos/notarize.sh scripts/tests/macos-signing.test.sh
+      - run: bash scripts/tests/macos-signing.test.sh

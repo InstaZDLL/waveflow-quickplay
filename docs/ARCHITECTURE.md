@@ -416,4 +416,7 @@ be grabbed from outside such as GNOME on Wayland or an ssh session on
 macOS. `RUST_LOG=debug` turns the log up. The repository's CI runs fmt,
 clippy and the tests on Windows, Ubuntu and macOS; releases are built from
 a `v*` tag by `.github/workflows/release.yml`, the macOS disk image by
-`packaging/macos/bundle.sh` around a universal binary, signed ad hoc.
+`packaging/macos/bundle.sh` around a universal binary, signed with the
+Developer ID and notarized (`packaging/macos/notarize.sh`) when the
+release has the Apple secrets, ad hoc otherwise. CI runs both scripts
+against fakes of the macOS tools (`scripts/tests/macos-signing.test.sh`).
