@@ -22,6 +22,41 @@ fails, alone, after the GitHub release is out. A repository **variable**
 has to change with it, in a release that ships before anything relies on
 it.
 
+### macOS signing
+
+Six more secrets, optional as a whole, the same ones as the WaveFlow
+repository:
+
+| Secret                       | What it is                                                                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `APPLE_CERTIFICATE`          | `base64 -i cert.p12` of the **Developer ID Application** certificate exported from Keychain Access, private key included       |
+| `APPLE_CERTIFICATE_PASSWORD` | the passphrase given when the `.p12` was exported                                                                              |
+| `APPLE_SIGNING_IDENTITY`     | the full identity, `Developer ID Application: Name (TEAMID)`, as `security find-identity -v -p codesigning` prints it          |
+| `APPLE_ID`                   | the Apple ID of the developer account                                                                                          |
+| `APPLE_PASSWORD`             | an **app-specific** password made at <https://account.apple.com>, not the account's password                                   |
+| `APPLE_TEAM_ID`              | the ten-character team identifier                                                                                              |
+
+- **The first three** sign the app (hardened runtime, secure timestamp, no
+  entitlements) and the disk image with the Developer ID.
+- **All six** also notarize both: the app before it goes into the image, so
+  the copy dragged to Applications carries its own ticket, then the image,
+  which is what a browser downloads. Each ticket is stapled and Gatekeeper
+  is asked to confirm it; a refusal fails the job.
+- **None** leaves the app signed ad hoc, as up to 1.6.0, and the run says
+  so in a warning. A partial set fails the `macOS disk image` job before
+  anything is signed.
+
+The certificate is imported after the build and the tests, into a keychain
+made for the run and deleted at its end. The `Check the signatures` step
+prints what the app and the image were signed with: read it on the first
+release that has the secrets. The scripts are
+[`packaging/macos/bundle.sh`](../packaging/macos/bundle.sh) and
+[`notarize.sh`](../packaging/macos/notarize.sh); CI checks them on every
+pull request against fakes of the macOS tools
+(`scripts/tests/macos-signing.test.sh`), which is all the testing they get
+before a tag. The standby GitLab pipeline does not sign with the Developer
+ID: its macOS build stays ad hoc.
+
 ## The R2 copy
 
 Every installed QuickPlay finds its updates at the addresses compiled into

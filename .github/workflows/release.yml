@@ -332,7 +332,9 @@ jobs:
     needs: version
     if: ${{ !inputs.linux_only }}
     runs-on: macos-latest
-    timeout-minutes: 90
+    # Apple's notary service is waited on twice, for the app and then for
+    # the image; packaging/macos/notarize.sh allows each an hour.
+    timeout-minutes: 180
     env:
       # The oldest macOS the binary and the bundle's Info.plist accept.
       MACOSX_DEPLOYMENT_TARGET: "11.0"
@@ -368,19 +370,144 @@ jobs:
             target/aarch64-apple-darwin/release/waveflow-quickplay \
             target/x86_64-apple-darwin/release/waveflow-quickplay
           lipo -info target/universal/waveflow-quickplay
-      # Signed ad hoc, as WaveFlow Desktop's macOS build is: sealed, with no
-      # Apple Developer ID behind it and an identity that changes with every
-      # build, so Gatekeeper blocks the first launch of each downloaded
-      # version until the user allows it (see packaging/macos/bundle.sh).
+      # The same six secrets as the WaveFlow repository. With the certificate
+      # the app and the image are signed by the Developer ID; with the three
+      # notarization secrets on top, Apple notarizes both and a download
+      # opens like any other app. With none of them the bundle is signed ad
+      # hoc: sealed, but Gatekeeper blocks the first launch of each
+      # downloaded version until the user allows it. A partial set fails
+      # here rather than quietly ship the weaker build.
+      - name: Resolve the signing mode
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          notarize_set="$APPLE_ID$APPLE_PASSWORD$APPLE_TEAM_ID"
+          if [ -n "$notarize_set" ]; then
+            if [ -z "$APPLE_ID" ] || [ -z "$APPLE_PASSWORD" ] || [ -z "$APPLE_TEAM_ID" ]; then
+              echo "::error::Notarization needs all three of APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID"
+              exit 1
+            fi
+            if [ -z "$APPLE_CERTIFICATE" ]; then
+              echo "::error::Notarization secrets are set but APPLE_CERTIFICATE is not: nothing would be notarized"
+              exit 1
+            fi
+          fi
+          if [ -z "$APPLE_CERTIFICATE" ] && [ -n "$APPLE_CERTIFICATE_PASSWORD$APPLE_SIGNING_IDENTITY" ]; then
+            echo "::error::APPLE_CERTIFICATE_PASSWORD / APPLE_SIGNING_IDENTITY are set but APPLE_CERTIFICATE is not"
+            exit 1
+          fi
+          if [ -n "$APPLE_CERTIFICATE" ]; then
+            if [ -z "$APPLE_CERTIFICATE_PASSWORD" ] || [ -z "$APPLE_SIGNING_IDENTITY" ]; then
+              echo "::error::APPLE_CERTIFICATE requires APPLE_CERTIFICATE_PASSWORD and APPLE_SIGNING_IDENTITY"
+              exit 1
+            fi
+            echo "MACOS_SIGN_MODE=developer-id" >> "$GITHUB_ENV"
+            if [ -n "$notarize_set" ]; then
+              echo "MACOS_NOTARIZE=true" >> "$GITHUB_ENV"
+            else
+              echo "MACOS_NOTARIZE=false" >> "$GITHUB_ENV"
+              echo "::warning::Developer ID signing without notarization: Gatekeeper still blocks the first launch. Set APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID."
+            fi
+          else
+            echo "MACOS_SIGN_MODE=adhoc" >> "$GITHUB_ENV"
+            echo "MACOS_NOTARIZE=false" >> "$GITHUB_ENV"
+            echo "::warning::No APPLE_CERTIFICATE secret: the app is signed ad hoc and Gatekeeper blocks the first launch of each downloaded version."
+          fi
+      # Everything is compiled by now: as in the Windows job, nothing is
+      # built once the certificate is on the runner. It goes into a keychain
+      # of this run's own, with a password of this run's own, that only
+      # codesign may use without asking.
+      - name: Import the signing certificate
+        if: env.MACOS_SIGN_MODE == 'developer-id'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          keychain="$RUNNER_TEMP/quickplay-signing.keychain-db"
+          # Recorded before the keychain exists, so the last step removes it
+          # whichever line below fails.
+          echo "SIGNING_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          keychain_password=$(openssl rand -hex 24)
+          p12="$RUNNER_TEMP/developer-id.p12"
+          trap 'rm -f "$p12"' EXIT
+          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$p12" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+          # Added to the search list, which codesign reads, ahead of the
+          # runner's own keychains.
+          existing=()
+          while IFS= read -r line; do
+            line=${line#"${line%%[![:space:]]*}"}
+            line=${line#\"}
+            existing+=("${line%\"}")
+          done < <(security list-keychains -d user)
+          security list-keychains -d user -s "$keychain" "${existing[@]}"
+          if ! security find-identity -v -p codesigning "$keychain" | grep -F "\"$APPLE_SIGNING_IDENTITY\"" > /dev/null; then
+            echo "::error::The certificate in APPLE_CERTIFICATE is not the identity APPLE_SIGNING_IDENTITY names, or is not valid for code signing"
+            security find-identity -v -p codesigning "$keychain" | sed -E 's/^ *[0-9]+\) [0-9A-F]+ //'
+            exit 1
+          fi
       - name: App bundle and disk image
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ env.MACOS_SIGN_MODE == 'developer-id' && secrets.APPLE_SIGNING_IDENTITY || '' }}
+          APPLE_ID: ${{ env.MACOS_NOTARIZE == 'true' && secrets.APPLE_ID || '' }}
+          APPLE_PASSWORD: ${{ env.MACOS_NOTARIZE == 'true' && secrets.APPLE_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ env.MACOS_NOTARIZE == 'true' && secrets.APPLE_TEAM_ID || '' }}
         run: |
           version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
           mkdir -p target/packager
           bash packaging/macos/bundle.sh target/universal/waveflow-quickplay "$version" target/packager
           app="target/packager/WaveFlow QuickPlay.app"
-          codesign --display --verbose=2 "$app" 2>&1 | grep -q 'Signature=adhoc'
           lipo -info "$app/Contents/MacOS/waveflow-quickplay" | grep -q 'x86_64 arm64'
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$version"
+      # What was asked for is what was made: whole lines of codesign's
+      # report, so "adhoc" cannot pass for a Developer ID nor the reverse.
+      # A notarized app and image were already put to Gatekeeper by
+      # packaging/macos/notarize.sh; the image is asked once more here, as
+      # the file the release ships.
+      - name: Check the signatures
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ env.MACOS_SIGN_MODE == 'developer-id' && secrets.APPLE_SIGNING_IDENTITY || '' }}
+        run: |
+          app="target/packager/WaveFlow QuickPlay.app"
+          dmg=$(ls target/packager/*.dmg)
+          codesign --verify --strict --verbose=2 "$app"
+          details=$(codesign --display --verbose=4 "$app" 2>&1)
+          printf '%s\n' "$details" | grep -E '^(Identifier|Format|Signature|Authority|TeamIdentifier|Timestamp|CodeDirectory|Sealed Resources)[ =]'
+          printf '%s\n' "$details" | grep -Fx "Identifier=app.waveflow.quickplay" > /dev/null
+          printf '%s\n' "$details" | grep -E '^Sealed Resources version=' > /dev/null
+          if [ "$MACOS_SIGN_MODE" = developer-id ]; then
+            printf '%s\n' "$details" | grep -Fx "Authority=$APPLE_SIGNING_IDENTITY" > /dev/null
+            printf '%s\n' "$details" | grep -E '^CodeDirectory .*flags=0x[0-9a-f]+\(([a-z-]+,)*runtime(,[a-z-]+)*\)' > /dev/null
+            codesign --verify --strict --verbose=2 "$dmg"
+            codesign --display --verbose=4 "$dmg" 2>&1 | grep -Fx "Authority=$APPLE_SIGNING_IDENTITY" > /dev/null
+          else
+            printf '%s\n' "$details" | grep -Fx "Signature=adhoc" > /dev/null
+          fi
+          if [ "$MACOS_NOTARIZE" = true ]; then
+            xcrun stapler validate "$app"
+            xcrun stapler validate "$dmg"
+            spctl --assess --type open --context context:primary-signature --verbose=4 "$dmg" 2>&1 | tee /dev/stderr | grep -Fx "source=Notarized Developer ID" > /dev/null
+          fi
+      - name: Remove the signing certificate from the runner
+        if: always()
+        run: |
+          # The path the import step uses, should that step have failed
+          # before its own record of it was kept.
+          keychain="${SIGNING_KEYCHAIN:-$RUNNER_TEMP/quickplay-signing.keychain-db}"
+          if [ -e "$keychain" ]; then
+            security delete-keychain "$keychain" || rm -f "$keychain"
+          fi
+          rm -f "$RUNNER_TEMP/developer-id.p12"
       - name: Checksums
         run: |
           cd target/packager

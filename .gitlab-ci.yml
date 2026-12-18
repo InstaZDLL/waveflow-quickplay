@@ -333,7 +333,8 @@ release-macos:
       lipo -create -output target/universal/waveflow-quickplay
       target/aarch64-apple-darwin/release/waveflow-quickplay
       target/x86_64-apple-darwin/release/waveflow-quickplay
-    # Signed ad hoc, as on GitHub (packaging/macos/bundle.sh).
+    # Signed ad hoc: the Developer ID and the notarization of the GitHub
+    # release (docs/RELEASING.md) are not wired up here.
     - version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
     - mkdir -p target/packager
     - bash packaging/macos/bundle.sh target/universal/waveflow-quickplay "$version" target/packager
