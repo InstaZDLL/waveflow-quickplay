@@ -4857,7 +4857,7 @@ dependencies = [
  "tracing-subscriber",
  "waveflow-core",
  "windows 0.101.0",
- "windows-core 0.62.2",
+ "windows-core 0.101.0",
  "windows-sys 0.61.2",
  "winit",
  "winresource",
