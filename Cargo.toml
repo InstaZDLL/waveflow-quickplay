@@ -121,14 +121,18 @@ windows-sys = { version = "0.101", features = [
     "Win32_System_Pipes",
 ] }
 # Explorer's verbs as `DropTarget` verbs (src/drop_verb.rs): QuickPlay serves
-# COM classes, written with `#[implement]`. cpal 0.18 still pulls 0.62, so two
-# versions of the crate are built until cpal moves.
+# COM classes, written with `#[implement]`. The taskbar's thumbnail toolbar
+# (src/thumbbar.rs): `ITaskbarList3`, the window subclass that reads its
+# clicks and the icons, which is what `Win32_UI_WindowsAndMessaging` is for.
+# cpal 0.18 still pulls 0.62, so two versions of the crate are built until
+# cpal moves.
 windows = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_System_Com",
     "Win32_System_Ole",
     "Win32_System_SystemServices",
     "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 # `#[implement]` expands to paths in `windows_core`: keep it on the same
 # version as `windows`.

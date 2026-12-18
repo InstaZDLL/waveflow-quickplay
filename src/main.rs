@@ -30,6 +30,8 @@ mod macos;
 mod platform;
 mod queue;
 mod restart;
+#[cfg(windows)]
+mod thumbbar;
 mod ui;
 mod update;
 mod waveflow;

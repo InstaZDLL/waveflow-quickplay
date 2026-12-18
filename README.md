@@ -185,6 +185,10 @@ They are complementary, not two sizes of the same thing: QuickPlay deliberately 
 
 Shortcuts work whichever of the two windows has focus.
 
+On Windows, hovering QuickPlay's taskbar button shows Previous, Play / Pause
+and Next under the preview, so a track can be skipped or paused without
+bringing the player forward.
+
 ## Build and test
 
 Requirements: Rust 1.98 (pinned by `rust-toolchain.toml`) and cmake (for

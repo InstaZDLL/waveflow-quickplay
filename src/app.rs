@@ -62,6 +62,16 @@ const PREV_RESTART_THRESHOLD_MS: u64 = 3_000;
 /// The window's largest allowed inner size (winit wants finite numbers).
 const MAX_WINDOW: f32 = 8192.0;
 
+/// Where the taskbar's thumbnail toolbar stands (src/thumbbar.rs).
+#[cfg(windows)]
+enum ThumbBarState {
+    /// The player's window is not there yet.
+    Pending,
+    Ready(crate::thumbbar::ThumbBar),
+    /// Windows refused it: QuickPlay runs without, and does not ask again.
+    Missing,
+}
+
 pub struct QuickPlayApp {
     settings: Settings,
     queue: Queue,
@@ -104,6 +114,10 @@ pub struct QuickPlayApp {
     settings_open: bool,
     /// The playlist window is owned by the player (one taskbar button).
     playlist_attached: bool,
+    /// Previous / play-pause / next under the taskbar preview, once the
+    /// player's window exists; `Missing` when Windows would not have it.
+    #[cfg(windows)]
+    thumbbar: ThumbBarState,
     /// Where the playlist sits relative to the player's top-right corner;
     /// the player carries it along when it moves or widens.
     playlist_offset: Option<Vec2>,
@@ -212,6 +226,8 @@ impl QuickPlayApp {
             lang,
             settings_open: false,
             playlist_attached: false,
+            #[cfg(windows)]
+            thumbbar: ThumbBarState::Pending,
             playlist_offset: None,
             dock_anchor: None,
             playlist_last_pos: None,
@@ -1443,6 +1459,41 @@ impl QuickPlayApp {
         }
     }
 
+    /// The taskbar's thumbnail toolbar: installed on the player's window
+    /// once it exists, its clicks applied as the player's own buttons are,
+    /// then brought in line with what is playing.
+    #[cfg(windows)]
+    fn pump_thumbbar(&mut self, ctx: &egui::Context) {
+        if matches!(self.thumbbar, ThumbBarState::Pending) {
+            let Some(hwnd) = crate::platform::thread_window(MAIN_TITLE) else {
+                return;
+            };
+            self.thumbbar = match crate::thumbbar::ThumbBar::install(hwnd, ctx) {
+                Some(bar) => ThumbBarState::Ready(bar),
+                None => ThumbBarState::Missing,
+            };
+        }
+        let ThumbBarState::Ready(bar) = &mut self.thumbbar else {
+            return;
+        };
+        let commands = bar.commands();
+        for command in commands {
+            use crate::thumbbar::Command;
+            self.apply(match command {
+                Command::Previous => Action::Prev,
+                Command::PlayPause => Action::TogglePlay,
+                Command::Next => Action::Next,
+            });
+        }
+        // As the player's own play button reads (src/ui/player.rs).
+        let playing = self.state == PlayerState::Playing;
+        let enabled = !self.queue.is_empty();
+        let t = self.t();
+        if let ThumbBarState::Ready(bar) = &mut self.thumbbar {
+            bar.sync(playing, enabled, t);
+        }
+    }
+
     /// Wakes the UI exactly when the lyric line changes, instead of letting
     /// it lag by up to a position tick.
     fn schedule_lyric_repaint(&self, ctx: &egui::Context) {
@@ -1542,6 +1593,8 @@ impl eframe::App for QuickPlayApp {
         self.pump_engine_events();
         self.pump_loader_events();
         self.pump_ipc_messages(ctx);
+        #[cfg(windows)]
+        self.pump_thumbbar(ctx);
         self.finish_pin_probe(ctx);
         self.finish_update_check();
         self.handle_dropped_files(ctx);
