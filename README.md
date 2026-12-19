@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.6.0-10b981?style=flat-square" alt="Version 1.6.0" />
+  <img src="https://img.shields.io/badge/version-1.7.0-10b981?style=flat-square" alt="Version 1.7.0" />
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey?style=flat-square" alt="Windows, Linux and macOS" />
   <img src="https://img.shields.io/badge/opens%20in-%3C%20300%20ms-10b981?style=flat-square" alt="Opens in under 300 ms" />
   <img src="https://img.shields.io/badge/license-GPL--3.0--only-green?style=flat-square" alt="GPL-3.0-only" />
@@ -58,7 +58,7 @@ Download the package for your system from the [latest release](https://github.co
 
 - **Windows**: `waveflow-quickplay_<version>_x64-setup.exe`. A per-user installer, no administrator rights, that also adds *Play with QuickPlay* and *Add to QuickPlay playlist* to the right-click menu of audio files and folders, and removes them on uninstall. It is signed with WaveFlow's self-signed certificate, so SmartScreen may warn once.
 - **Linux**: a `.deb` for Debian / Ubuntu, an `.rpm` for Fedora / RHEL / openSUSE, or an `.AppImage` for any distribution (make it executable and run it), each for x86_64 PCs (`amd64`, `x86_64` in the file name) and, from 1.5.0, for Arm ones such as a Raspberry Pi 4 or 5 running a 64-bit system (`arm64`, `aarch64`). The `.deb` and the `.rpm` install the desktop entry, so QuickPlay appears in "Open with" for audio files. An AppImage installs nothing: run it once with `--register` for the same entry, pointing at the `.AppImage` file, and again if you move that file.
-- **macOS**: `waveflow-quickplay_<version>_macos-universal.dmg`, one app for Apple silicon and Intel Macs, macOS 11 or later. Open it and drag *WaveFlow QuickPlay* to Applications. Releases after 1.6.0 are signed with WaveFlow's Apple Developer ID and notarized by Apple, so the app opens like any other download. Up to 1.6.0 the app is signed ad hoc and macOS blocks the first launch of each version you download: open System Settings › Privacy & Security and choose *Open Anyway* (on macOS 14 and earlier, right-click the app and choose *Open*).
+- **macOS**: `waveflow-quickplay_<version>_macos-universal.dmg`, one app for Apple silicon and Intel Macs, macOS 11 or later. Open it and drag *WaveFlow QuickPlay* to Applications. From 1.7.0 the app is signed with WaveFlow's Apple Developer ID and notarized by Apple, so it opens like any other download. Up to 1.6.0 it is signed ad hoc and macOS blocks the first launch of each version you download: open System Settings › Privacy & Security and choose *Open Anyway* (on macOS 14 and earlier, right-click the app and choose *Open*).
 
 Then double-click a track, or right-click it. That is the whole setup. On macOS, right-click a track and choose *Open With › WaveFlow QuickPlay*.
 
@@ -99,7 +99,7 @@ They are complementary, not two sizes of the same thing: QuickPlay deliberately 
 
 ### 🎧 Playback
 
-- **Every format WaveFlow plays**: MP3, FLAC, WAV, AIFF, Vorbis, Opus, AAC, ALAC, WavPack, Monkey's Audio (APE), DSF and DFF, with the desktop app's own decoders (WaveFlow 2.0.0). Hybrid (lossy) WavPack and floating-point APE are not decoded.
+- **Every format WaveFlow plays**: MP3, FLAC, WAV, AIFF, Vorbis, Opus, AAC, ALAC, WavPack, Monkey's Audio (APE), DSF and DFF, with the desktop app's own decoders (WaveFlow 2.5.0). Hybrid (lossy) WavPack and floating-point APE are not decoded.
 - **Files, folders and playlists** from the command line, a drop on either window or the open dialog; folders are walked four levels deep without blocking the window. An `.m3u` or `.m3u8` playlist queues its files in its own order, whether it gives them as absolute paths, paths relative to it or `file://` URLs, and whatever code page wrote it; web addresses and files that are not there are left out. A network share (`\\host\share`) is followed only from a playlist on that same host, since on Windows merely opening one can make Windows authenticate to that host with your current credentials; mapped drives always work.
 - **Instant pause, clean seeks**, no clicks or pops: the audio thread never waits on the interface.
 - **Auto-advance** with the track's tail played out; broken files are skipped and flagged in the playlist.
