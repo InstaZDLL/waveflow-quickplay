@@ -57,6 +57,19 @@ pull request against fakes of the macOS tools
 before a tag. The standby GitLab pipeline does not sign with the Developer
 ID: its macOS build stays ad hoc.
 
+## The TLS library is compiled from C
+
+rustls' provider is aws-lc-rs (`src/tls.rs`), which builds AWS-LC from the
+source its `aws-lc-sys` crate carries, on every target, in every build, as
+in WaveFlow Desktop. It asks for the C compiler the vendored libopus
+already needs and nothing else on Linux and macOS: no CMake for it, no
+bindgen. On Windows x86-64 it takes the MSVC toolchain, and NASM only if
+it is on `PATH`: no runner installs it, so the Windows release links the
+assembly objects the crate ships prebuilt, pinned by `Cargo.lock`'s
+checksum like its sources. Nothing is downloaded at build time and nothing
+is linked dynamically: no package gains a dependency. The cost is build
+time, about a minute of C on a cold cache, and size.
+
 ## The R2 copy
 
 Every installed QuickPlay finds its updates at the addresses compiled into
