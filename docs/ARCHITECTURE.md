@@ -36,6 +36,7 @@ waveflow-quickplay
    ├── src/file_icons.rs  Windows: document icon resource ids per type (shared with build.rs)
    ├── src/drop_verb.rs   Windows: Explorer's verbs as COM drop targets, one process per selection
    ├── src/platform.rs    Windows: owner link between the playlist window and the player
+   ├── src/thumbbar.rs    Windows: previous / play-pause / next under the taskbar preview
    ├── src/macos.rs       macOS: the files Finder opens (application:openURLs:)
    ├── src/ui/            theme, painted icons, widgets, player pane, playlist window, settings page
    └── packaging/         NSIS template and Linux desktop entry for cargo-packager,
@@ -187,6 +188,20 @@ utility window type, which taskbars skip too. Wayland does not let an
 application position its windows, so there the playlist opens where the
 compositor puts it and does not follow the player. Where the backend cannot
 open a second window at all, egui embeds it as a floating panel.
+
+That taskbar entry carries a *thumbnail toolbar* on Windows: previous,
+play / pause and next under the preview shown when the button is hovered
+(`src/thumbbar.rs`, `ITaskbarList3`). The icons are drawn in code, dark or
+white after the taskbar's theme; the middle one follows the player's play
+button, all three are greyed while the queue is empty. A click reaches the
+window as `WM_COMMAND`, which winit does not pass on, so the player's
+window is subclassed (`SetWindowSubclass`) for that message and for the
+taskbar's `TaskbarButtonCreated` broadcast, after which the buttons are put
+back (Explorer restarting). The subclass queues what it saw and asks egui
+for a pass, which runs with the window minimized too; `logic` turns each
+click into the `Action` of the player's own button. QuickPlay stops there:
+no system media session (SMTC, MPRIS, Now Playing), which is WaveFlow
+Desktop's.
 
 On macOS egui-winit only polls the minimized state at window creation
 (egui#3494), so the app derives it from the presence of the window rect and
