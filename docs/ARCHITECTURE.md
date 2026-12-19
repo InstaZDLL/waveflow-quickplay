@@ -31,6 +31,7 @@ waveflow-quickplay
    ├── src/ipc.rs         single instance: local socket, play / enqueue hand-over
    ├── src/waveflow.rs    finds WaveFlow, hands the playback over to it (core's `handoff`)
    ├── src/update.rs      update check at launch, signed download, install on close
+   ├── src/tls.rs         the TLS provider of the process (aws-lc-rs), installed first in main
    ├── src/restart.rs     restart under the other window system for the pin (Wayland)
    ├── src/integration.rs --register / --unregister (registry verbs, ProgIDs, .desktop file)
    ├── src/file_icons.rs  Windows: document icon resource ids per type (shared with build.rs)
@@ -412,6 +413,17 @@ manifest to test with. In any build, that variable replaces both hosts:
 only its manifest is read, with no second host to fall back on. A restart for the pin starts the AppImage again
 rather than the executable inside it, whose mount goes away with the
 process that is closing.
+
+Those connections are rustls', with aws-lc-rs as its provider, installed
+for the whole process at the top of `main` (`src/tls.rs`) as WaveFlow
+Desktop does: it offers the hybrid post-quantum key exchange
+(X25519MLKEM768) first, which *ring* does not have. `reqwest` 0.12 still
+compiles *ring* in, here and in `waveflow-core`, and takes the installed
+provider ahead of it; a test holds it to that with a local server that
+tells which group the handshake settled on. Of the hosts the check talks
+to, R2's and GitHub's download hosts agree on the hybrid group; github.com
+itself, which only redirects to them, answered with X25519 when this was
+written.
 
 ## Languages
 

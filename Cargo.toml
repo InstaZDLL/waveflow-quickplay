@@ -97,6 +97,17 @@ reqwest = { version = "0.12", default-features = false, features = [
     "json",
     "rustls-tls",
 ] }
+# The process-wide `CryptoProvider` of rustls 0.23, installed at the top of
+# `main` (src/tls.rs): aws-lc-rs, for its hybrid post-quantum key exchange
+# (X25519MLKEM768), which *ring* lacks; WaveFlow Desktop does the same.
+# reqwest takes the installed provider ahead of its own (*ring*, which its
+# `rustls-tls` feature, here and in waveflow-core, still compiles in and
+# nothing then selects). aws-lc-rs builds a C library (AWS-LC) with the
+# target's C compiler, without CMake; on Windows x86-64 the crate's prebuilt
+# assembly objects stand in for NASM when it is absent.
+rustls = { version = "0.23", default-features = false, features = [
+    "aws_lc_rs",
+] }
 semver = "1"
 minisign-verify = "0.3"
 tracing = "0.1"

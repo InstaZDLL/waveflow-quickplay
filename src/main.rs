@@ -32,6 +32,7 @@ mod queue;
 mod restart;
 #[cfg(windows)]
 mod thumbbar;
+mod tls;
 mod ui;
 mod update;
 mod waveflow;
@@ -139,6 +140,8 @@ fn parse_args(args: impl IntoIterator<Item = OsString>) -> Args {
 
 fn main() -> eframe::Result {
     init_tracing();
+    // Before anything can open a connection (the update check, waveflow-core).
+    tls::install_crypto_provider();
     let started = std::time::Instant::now();
 
     let args = parse_args(std::env::args_os().skip(1));
