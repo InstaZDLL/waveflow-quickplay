@@ -21,7 +21,7 @@ reliable are very welcome.
 
 ## Getting set up
 
-Rust 1.98 is pinned by `rust-toolchain.toml` (let rustup install it) and
+Rust 1.100 is pinned by `rust-toolchain.toml` (let rustup install it) and
 `cmake` is needed for the libopus that `waveflow-core` builds. On Linux add
 the ALSA, xkbcommon and Wayland development packages; on macOS the Xcode
 command line tools.

@@ -191,7 +191,7 @@ bringing the player forward.
 
 ## Build and test
 
-Requirements: Rust 1.98 (pinned by `rust-toolchain.toml`), cmake (for
+Requirements: Rust 1.100 (pinned by `rust-toolchain.toml`), cmake (for
 the vendored libopus that `waveflow-core` builds, as the desktop app does)
 and a C compiler, which also builds the TLS library (AWS-LC, through
 aws-lc-rs: no cmake for it, and on Windows no NASM either, the crate ships
