@@ -2,6 +2,7 @@ name: Bug report
 description: Something works incorrectly in QuickPlay — crash, wrong behaviour, a file that does not play.
 title: "bug: <one-line summary>"
 labels: ["bug", "needs triage"]
+type: Bug
 body:
   - type: markdown
     attributes:

@@ -2,6 +2,7 @@ name: Feature request
 description: Suggest an improvement to QuickPlay — within its scope of playing the file in front of you.
 title: "feat: <one-line summary>"
 labels: ["enhancement", "needs triage"]
+type: Feature
 body:
   - type: markdown
     attributes:
